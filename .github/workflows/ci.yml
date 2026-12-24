@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Build, testes e cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPCOES_DE_TESTE: --no-build --settings coverage.runsettings --collect "XPlat Code Coverage" --logger trx --results-directory coverage/raw
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build (avisos são erros)
+        run: dotnet build ClienteScore.slnx
+
+      - name: Formatação
+        run: dotnet format ClienteScore.slnx --verify-no-changes --no-restore
+
+      - name: Testes unitários
+        run: dotnet test tests/ClienteScore.UnitTests ${{ env.OPCOES_DE_TESTE }}
+
+      - name: Testes de arquitetura
+        run: dotnet test tests/ClienteScore.ArchitectureTests ${{ env.OPCOES_DE_TESTE }}
+
+      - name: Testes de integração (PostgreSQL real)
+        run: dotnet test tests/ClienteScore.IntegrationTests ${{ env.OPCOES_DE_TESTE }}
+
+      - name: Cobertura (mínimo de 80%)
+        run: |
+          dotnet tool restore
+          dotnet tool run reportgenerator \
+            -reports:"coverage/raw/**/coverage.cobertura.xml" \
+            -targetdir:coverage/report \
+            -reporttypes:"Html;MarkdownSummaryGithub" \
+            minimumCoverageThresholds:lineCoverage=80
+
+      - name: Resumo na página da execução
+        if: always()
+        run: |
+          {
+            echo "## Testes"
+            echo "| Projeto | Total | Passaram | Falharam |"
+            echo "|---|---:|---:|---:|"
+            for trx in $(find coverage/raw -name "*.trx"); do
+              projeto=$(grep -oiP -m1 'storage="[^"]*/\K[^/"]+(?=\.dll")' "$trx" | head -1)
+              contagem=$(grep -oP '<Counters \K[^>]+' "$trx")
+              ler() { grep -oP "\b$1=\"\K\d+" <<< "$contagem"; }
+              echo "| $projeto | $(ler total) | $(ler passed) | $(ler failed) |"
+            done
+            echo
+            cat coverage/report/SummaryGithub.md || echo "Sem relatório de cobertura: um passo anterior falhou."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relatorio-de-cobertura
+          path: coverage/report
+          if-no-files-found: ignore
+
+  imagem:
+    name: Docker Compose de ponta a ponta
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Subir a API e o banco
+        run: |
+          docker compose up -d --build
+          curl --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+
+      - name: Cadastrar um cliente e conferir o score
+        run: |
+          curl --fail-with-body http://localhost:8080/api/clientes \
+            -H "Content-Type: application/json" \
+            -d '{
+              "cpf": "529.982.247-25",
+              "nome": "Maria Silva",
+              "email": "maria@exemplo.com",
+              "dataNascimento": "1985-03-20",
+              "telefone": { "ddd": "11", "numero": "987654321" },
+              "endereco": { "logradouro": "Av. Paulista", "numero": "1000", "cep": "01310-100", "uf": "SP" },
+              "rendaAnual": 150000
+            }'
+          curl --fail http://localhost:8080/api/clientes/52998224725 | jq --exit-status '.score.valor == 500 and .score.classificacao == "BOM"'
+
+      - name: Logs, se algo falhou
+        if: failure()
+        run: docker compose logs
