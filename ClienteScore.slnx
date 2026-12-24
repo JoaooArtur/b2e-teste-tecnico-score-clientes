@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ClienteScore.Api/ClienteScore.Api.csproj" />
+    <Project Path="src/ClienteScore.Application/ClienteScore.Application.csproj" />
+    <Project Path="src/ClienteScore.Domain/ClienteScore.Domain.csproj" />
+    <Project Path="src/ClienteScore.Infrastructure/ClienteScore.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClienteScore.ArchitectureTests/ClienteScore.ArchitectureTests.csproj" />
+    <Project Path="tests/ClienteScore.IntegrationTests/ClienteScore.IntegrationTests.csproj" />
+    <Project Path="tests/ClienteScore.UnitTests/ClienteScore.UnitTests.csproj" />
+  </Folder>
+</Solution>
