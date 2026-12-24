@@ -1,0 +1,72 @@
+### Exemplos de chamada (VS Code REST Client / Rider / Visual Studio)
+### Docker: http://localhost:8080 — dotnet run: http://localhost:5000
+@base = http://localhost:8080
+
+### Cadastrar (201) — score 500, BOM
+POST {{base}}/api/clientes
+Content-Type: application/json
+
+{
+  "cpf": "529.982.247-25",
+  "nome": "Maria Silva",
+  "email": "maria@exemplo.com",
+  "dataNascimento": "1985-03-20",
+  "telefone": { "ddd": "11", "numero": "987654321" },
+  "endereco": {
+    "logradouro": "Av. Paulista",
+    "numero": "1000",
+    "complemento": "Apto 12",
+    "cep": "01310-100",
+    "uf": "SP"
+  },
+  "rendaAnual": 150000
+}
+
+### Buscar por CPF (com ou sem máscara)
+GET {{base}}/api/clientes/52998224725
+
+### Cadastrar com segurança para repetir: envie duas vezes e a segunda devolve o mesmo resultado
+POST {{base}}/api/clientes
+Content-Type: application/json
+Idempotency-Key: 7d3c1f0a-5b1e-4c55-9a58-0f6f3a2b9c11
+
+{
+  "cpf": "111.444.777-35",
+  "nome": "João Souza",
+  "email": "joao@exemplo.com",
+  "dataNascimento": "1995-08-10",
+  "telefone": { "ddd": "21", "numero": "912345678" },
+  "endereco": { "logradouro": "Rua das Flores", "numero": "50", "cep": "20040-002", "uf": "RJ" },
+  "rendaAnual": 60000
+}
+
+### Listar todos
+GET {{base}}/api/clientes
+
+### Listar com filtros
+GET {{base}}/api/clientes?classificacao=BOM&uf=SP
+
+### Listar por página (o cabeçalho Link traz a próxima)
+GET {{base}}/api/clientes?tamanho=10
+
+### Atualizar (substitui os dados; CPF não muda) — score recalculado
+PUT {{base}}/api/clientes/52998224725
+Content-Type: application/json
+
+{
+  "nome": "Maria Silva",
+  "email": "maria@exemplo.com",
+  "dataNascimento": "2003-03-20",
+  "telefone": { "ddd": "11", "numero": "987654321" },
+  "endereco": { "logradouro": "Av. Paulista", "numero": "1000", "cep": "01310100", "uf": "SP" },
+  "rendaAnual": 60000
+}
+
+### Erro de validação (400) — todos os erros de uma vez
+POST {{base}}/api/clientes
+Content-Type: application/json
+
+{ "cpf": "123", "nome": "", "email": "x", "dataNascimento": "2999-01-01", "rendaAnual": -1 }
+
+### Excluir o cliente e seus dados pessoais (204)
+DELETE {{base}}/api/clientes/11144477735

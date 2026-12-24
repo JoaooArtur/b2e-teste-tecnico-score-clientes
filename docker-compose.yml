@@ -1,0 +1,34 @@
+name: clientescore
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: clientescore
+      POSTGRES_USER: clientescore
+      POSTGRES_PASSWORD: clientescore
+    ports:
+      - "${DB_PORT:-5433}:5432" # 5433 no host para não brigar com um Postgres local
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: ao criar o banco, o Postgres sobe antes um servidor temporário que só atende pelo socket local.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U clientescore -d clientescore"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 60s
+
+  api:
+    build: .
+    restart: on-failure
+    environment:
+      ConnectionStrings__ClienteScore: "Host=db;Port=5432;Database=clientescore;Username=clientescore;Password=clientescore;Max Auto Prepare=20;GSS Encryption Mode=Disable"
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

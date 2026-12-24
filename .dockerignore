@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+coverage/
+tests/
+.git/
+.vs/
+.vscode/
+.idea/
+*.user
